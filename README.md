@@ -1,5 +1,7 @@
 # Agent Artifact
 
+> **Get the source:** [Download the complete source ZIP](agent-artifact-source.zip), extract it to a new directory, and run the commands below from the extracted directory. The archive includes the Python package, examples, tests, and CI configuration. Source tree publication is still in progress; local tests were run against the archived source, not GitHub Actions.
+
 **Make an artifact handoff verifiable before another agent consumes it.**
 
 A dependency-free Python CLI and library for local multi-agent research and software
