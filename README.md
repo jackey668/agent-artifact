@@ -1,6 +1,6 @@
 # Agent Artifact
 
-> **Get the source:** [Download the complete source ZIP](agent-artifact-source.zip), extract it to a new directory, and run the commands below from the extracted directory. The archive includes the Python package, examples, tests, and CI configuration. Source tree publication is still in progress; local tests were run against the archived source, not GitHub Actions.
+> **Get the source:** Clone this repository, or download the [original v0.1 source ZIP](agent-artifact-source.zip) for an archived snapshot.
 
 **Make an artifact handoff verifiable before another agent consumes it.**
 
@@ -19,6 +19,11 @@ account, network service, file upload, or automatic file discovery.
 ## Quick start
 
 Python 3.10+; run directly from the checkout (no installation required):
+
+```sh
+git clone https://github.com/jackey668/agent-artifact.git
+cd agent-artifact
+```
 
 ```sh
 python examples/demo.py
