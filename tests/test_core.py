@@ -108,6 +108,25 @@ class ArtifactTest(unittest.TestCase):
             with self.assertRaises(ArtifactError):
                 hash_file(self.root, "data.bin")
 
+    def test_exact_bytes_portable_manifest_and_crlf_rejection(self):
+        f = self.root / "portable.txt"
+        f.write_bytes(b"first\nsecond\n")
+        a = self.make("portable.txt", label="portable-fixture")
+        self.assertEqual(a["manifest_id"], "d6dfdd6ef7bad73f7632e175d49fdda9bfc83bff6321e9deb94139c6f5f0873f")
+        self.assertTrue(verify_manifest(self.root, a)["verified"])
+        f.write_bytes(b"first\r\nsecond\r\n")
+        self.assertEqual(verify_manifest(self.root, a)["files"][0]["status"], "changed")
+
+    @unittest.skipUnless(os.name == "nt", "Windows handle check")
+    def test_windows_open_after_rewrite_and_utime(self):
+        f = self.root / "data.bin"
+        for data in (b"first", b"other", b"new size"):
+            f.write_bytes(data)
+            os.utime(f, (100, 100))
+            manifest = self.make("data.bin")
+            self.assertEqual(manifest["files"][0]["sha256"], hashlib.sha256(data).hexdigest())
+            self.assertTrue(verify_manifest(self.root, manifest)["verified"])
+
     def test_diff_parent_and_content(self):
         a = self.make()
         (self.root / "data.bin").write_bytes(b"updated")
