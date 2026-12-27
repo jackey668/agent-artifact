@@ -1,6 +1,6 @@
 # Agent Artifact
 
-> **Get the source:** [Download the complete source ZIP](agent-artifact-source.zip), extract it to a new directory, and run the commands below from the extracted directory. The archive includes the Python package, examples, tests, and CI configuration. Source tree publication is still in progress; local tests were run against the archived source, not GitHub Actions.
+> **Get the source:** Clone this repository, or download the [original v0.1 source ZIP](agent-artifact-source.zip) for an archived snapshot.
 
 **Make an artifact handoff verifiable before another agent consumes it.**
 
@@ -19,6 +19,11 @@ account, network service, file upload, or automatic file discovery.
 ## Quick start
 
 Python 3.10+; run directly from the checkout (no installation required):
+
+```sh
+git clone https://github.com/jackey668/agent-artifact.git
+cd agent-artifact
+```
 
 ```sh
 python examples/demo.py
@@ -113,8 +118,11 @@ operator must choose a reasonable workload.
   collisions are rejected, as are non-NFC paths.
 - Symbolic links in the root itself or any selected components are rejected.
   POSIX uses descriptor-relative no-follow opens and file identity checks.
-  On Windows and other platforms, the fallback uses lstat and file identity
-  checks, including Windows reparse-point rejection. This is **not** a
+  On Windows, parent components are inspected with lstat; the final file
+  is opened with a native no-follow handle. Reparse points and directories
+  are rejected on the handle, concurrent write/delete sharing is disallowed,
+  and metadata is checked on the same opened file before and after hashing.
+  Other platforms use lstat and file identity checks. This is **not** a
   security sandbox for adversarial directories: use a trusted parent path
   and a quiescent local directory, and avoid concurrent writers. Hard links,
   mount points, and parent directories outside the selected root are not
