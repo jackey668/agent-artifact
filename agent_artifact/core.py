@@ -91,10 +91,75 @@ def _signature(info: os.stat_result) -> tuple[int, ...]:
 
 
 @contextlib.contextmanager
+def _open_windows_file(path: Path):
+    """Open the final component itself with a Win32 handle, not its target.
+
+    Windows path lstat can report cached timestamps while fstat queries the
+    opened file. Avoid comparing those different metadata sources. Inspect
+    reparse attributes and regular-file type on the opened handle itself.
+    Parent directories still require the documented cooperative-root policy.
+    """
+    import ctypes
+    from ctypes import wintypes
+    import msvcrt
+
+    class FileInformation(ctypes.Structure):
+        _fields_ = [
+            ("attributes", wintypes.DWORD),
+            ("creation", wintypes.FILETIME),
+            ("access", wintypes.FILETIME),
+            ("write", wintypes.FILETIME),
+            ("volume", wintypes.DWORD),
+            ("size_high", wintypes.DWORD),
+            ("size_low", wintypes.DWORD),
+            ("links", wintypes.DWORD),
+            ("index_high", wintypes.DWORD),
+            ("index_low", wintypes.DWORD),
+        ]
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    open_file = kernel.CreateFileW
+    open_file.argtypes = (wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                          wintypes.LPVOID, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE)
+    open_file.restype = wintypes.HANDLE
+    get_info = kernel.GetFileInformationByHandle
+    get_info.argtypes = (wintypes.HANDLE, ctypes.POINTER(FileInformation))
+    get_info.restype = wintypes.BOOL
+    close = kernel.CloseHandle
+    close.argtypes = (wintypes.HANDLE,)
+    close.restype = wintypes.BOOL
+    # GENERIC_READ, FILE_SHARE_READ: refuse concurrent write/delete handles.
+    # OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT: do not follow the final link.
+    handle = open_file(str(path), 0x80000000, 0x1, None, 3, 0x00200000, None)
+    if handle == ctypes.c_void_p(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        info = FileInformation()
+        if not get_info(handle, ctypes.byref(info)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        if info.attributes & (_REPARSE_POINT | 0x10):  # FILE_ATTRIBUTE_DIRECTORY
+            raise ArtifactError("not a regular non-reparse file")
+        fd = msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
+        handle = None  # fd now owns the Win32 handle
+        try:
+            actual = os.fstat(fd)
+            if not _safe_type(actual):
+                raise ArtifactError("not a regular non-reparse file")
+            with os.fdopen(fd, "rb", closefd=False) as stream:
+                yield stream, actual
+        finally:
+            os.close(fd)
+    finally:
+        if handle is not None:
+            close(handle)
+
+
+@contextlib.contextmanager
 def _open_relative(root: Path, path: str):
     """Open only regular files; POSIX uses descriptor-relative no-follow opens.
 
-    On other platforms use lstat and identity checks. A cooperative local root
+    On Windows the final component is opened with a no-follow native handle;
+    other platforms use lstat and identity checks. A cooperative local root
     is required in both cases: this is not a sandbox.
     """
     parts = path.split("/")
@@ -136,6 +201,10 @@ def _open_relative(root: Path, path: str):
         info = current.lstat()
         if not _safe_type(info):
             raise ArtifactError(f"not a regular file: {path!r}")
+        if os.name == "nt":
+            with _open_windows_file(current) as opened:
+                yield opened
+            return
         with current.open("rb") as stream:
             actual = os.fstat(stream.fileno())
             if not _safe_type(actual) or _signature(actual) != _signature(info):
