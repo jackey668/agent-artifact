@@ -118,8 +118,11 @@ operator must choose a reasonable workload.
   collisions are rejected, as are non-NFC paths.
 - Symbolic links in the root itself or any selected components are rejected.
   POSIX uses descriptor-relative no-follow opens and file identity checks.
-  On Windows and other platforms, the fallback uses lstat and file identity
-  checks, including Windows reparse-point rejection. This is **not** a
+  On Windows, parent components are inspected with lstat; the final file
+  is opened with a native no-follow handle. Reparse points and directories
+  are rejected on the handle, concurrent write/delete sharing is disallowed,
+  and metadata is checked on the same opened file before and after hashing.
+  Other platforms use lstat and file identity checks. This is **not** a
   security sandbox for adversarial directories: use a trusted parent path
   and a quiescent local directory, and avoid concurrent writers. Hard links,
   mount points, and parent directories outside the selected root are not
