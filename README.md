@@ -84,6 +84,30 @@ assert diff_manifests(v1, v2)["parent_matches"]
 | 1 | Verification completed, but at least one selected file did not match or could not be read |
 | 2 | Bad command, invalid manifest, invalid root, or failed manifest creation |
 
+### Package receipts: archive identity is not member identity
+
+Run `python examples/package_receipts.py` for a self-contained JSON report of
+five tiny synthetic ZIP fixtures. It uses the actual `create` and `verify`
+CLI twice: once for the exact archive bytes and once for the explicitly
+selected member bytes. The expected manifest IDs are held separately from
+the received fixtures. The demo checks the exact unique member inventory
+separately, because `verify` deliberately ignores undeclared files.
+
+| Fixture | Archive | Selected member bytes | Exact inventory | Encoded mode |
+| --- | --- | --- | --- | --- |
+| Exact copy | Match | Match | Match | Match |
+| Timestamp-only change | Differ | Match | Match | Match |
+| Mode-only change (0644 → 0755) | Differ | Match | Match | Differ |
+| Changed relay bytes, same displayed version | Differ | Differ | Match | Match |
+| Extra undeclared member | Differ | Match | Differ | Match |
+
+Matching member paths and bytes does not establish equivalent installation,
+execution, permissions, semantics or author identity. The ZIP in the mode-only
+fixture differs even though the member hashes match. The example never applies
+archive permissions, executes member content or accepts arbitrary input archives;
+it is not a ZIP extractor or a production archive security scanner. Keep trusted
+expected receipts independent of the package under review.
+
 ## Manifest format (`agent-artifact/v1`)
 
 A manifest contains exactly five fields:
